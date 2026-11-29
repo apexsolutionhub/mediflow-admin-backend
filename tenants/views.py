@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .billing import (
-    approve_quarterly_payment,
+    PERIOD_DAYS,
     approve_setup_payment,
     approve_yearly_payment,
     reject_payment_submission,
@@ -24,8 +24,7 @@ from .pricing import write_audit
 User = get_user_model()
 
 DEFAULT_SETUP_FEE_ETB = 15000
-DEFAULT_QUARTERLY_FEE_ETB = 5000
-DEFAULT_YEARLY_FEE_ETB = 18000
+DEFAULT_YEARLY_FEE_ETB = 20000
 DEFAULT_MODULES = ["Inventory", "Sales", "Reports"]
 
 
@@ -50,14 +49,13 @@ class TenantSerializer(serializers.ModelSerializer):
             "status_reason",
             "status_changed_at",
             "setup_fee_etb",
-            "quarterly_fee_etb",
             "yearly_fee_etb",
             "payment_channel",
             "payment_transaction_ref",
             "setup_fee_approved",
             "subscription_payment_approved",
             "subscription_paid_until",
-            "paid_quarters_count",
+            "paid_years_count",
             "billing_hold",
             "billing_started_at",
             "free_trial_ends_at",
@@ -87,7 +85,7 @@ class TenantSerializer(serializers.ModelSerializer):
             "setup_fee_approved",
             "subscription_payment_approved",
             "subscription_paid_until",
-            "paid_quarters_count",
+            "paid_years_count",
             "billing_started_at",
             "created_at",
             "updated_at",
@@ -112,9 +110,9 @@ class TenantSerializer(serializers.ModelSerializer):
         )
         data["pharmacy_tin"] = tin
         data["pharmacy_name"] = name
-        setup_fee, quarterly_fee = effective_tenant_fees(instance)
+        setup_fee, yearly_fee = effective_tenant_fees(instance)
         data["setup_fee_etb"] = setup_fee
-        data["quarterly_fee_etb"] = quarterly_fee
+        data["yearly_fee_etb"] = yearly_fee
         return data
 
 
@@ -136,7 +134,7 @@ class PaymentSubmissionSerializer(serializers.ModelSerializer):
             "approved_at",
             "rejected_at",
             "rejection_reason",
-            "quarter_number",
+            "year_number",
         ]
 
     def get_pharmacy_name(self, obj):
@@ -167,9 +165,6 @@ class TenantCreateSerializer(serializers.Serializer):
     branch_address = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
     is_main_branch = serializers.BooleanField(required=False, default=True)
     setup_fee_etb = serializers.IntegerField(required=False, min_value=0, default=DEFAULT_SETUP_FEE_ETB)
-    quarterly_fee_etb = serializers.IntegerField(
-        required=False, min_value=0, default=DEFAULT_QUARTERLY_FEE_ETB
-    )
     yearly_fee_etb = serializers.IntegerField(
         required=False, min_value=0, default=DEFAULT_YEARLY_FEE_ETB
     )
@@ -221,20 +216,16 @@ class TenantCreateSerializer(serializers.Serializer):
         modules = validated_data.get("modules") or list(DEFAULT_MODULES)
         catalog = clinic_catalog_fees(modules)
         setup_fee = int(validated_data.get("setup_fee_etb", catalog["setup_fee_etb"]))
-        quarterly_fee = int(validated_data.get("quarterly_fee_etb", catalog["quarterly_fee_etb"]))
         yearly_fee = int(validated_data.get("yearly_fee_etb", catalog["yearly_fee_etb"]))
         fees_manually_set = (
             "setup_fee_etb" in validated_data
-            or "quarterly_fee_etb" in validated_data
             or "yearly_fee_etb" in validated_data
         ) and (
             setup_fee != catalog["setup_fee_etb"]
-            or quarterly_fee != catalog["quarterly_fee_etb"]
             or yearly_fee != catalog["yearly_fee_etb"]
         )
         if not fees_manually_set:
             setup_fee = catalog["setup_fee_etb"]
-            quarterly_fee = catalog["quarterly_fee_etb"]
             yearly_fee = catalog["yearly_fee_etb"]
         waive = bool(validated_data.get("waive_setup_fee"))
         from .sales_agents import resolve_sales_agent
@@ -271,22 +262,21 @@ class TenantCreateSerializer(serializers.Serializer):
             branch_name=branch_name,
             account_status=TenantAccount.STATUS_ACTIVE,
             setup_fee_etb=setup_fee,
-            quarterly_fee_etb=quarterly_fee,
             yearly_fee_etb=yearly_fee,
             modules=modules,
             ops_mode=ops_mode,
             provisioned_by_apex=True,
             fees_manually_set=fees_manually_set,
             # A clinic Apex creates is approved from the start (no approval wait). Only
-            # self-signup clinics wait for setup-payment approval. The quarterly side
+            # self-signup clinics wait for setup-payment approval. The yearly side
             # still follows the waive/fee rules below.
             setup_fee_approved=True,
-            subscription_payment_approved=(waive or setup_fee <= 0) and quarterly_fee > 0,
-            paid_quarters_count=1 if ((waive or setup_fee <= 0) and quarterly_fee > 0) else 0,
-            billing_started_at=now if ((waive or setup_fee <= 0) and quarterly_fee > 0) else None,
+            subscription_payment_approved=(waive or setup_fee <= 0) and yearly_fee > 0,
+            paid_years_count=1 if ((waive or setup_fee <= 0) and yearly_fee > 0) else 0,
+            billing_started_at=now if ((waive or setup_fee <= 0) and yearly_fee > 0) else None,
             subscription_paid_until=(
-                now + timedelta(days=90)
-                if ((waive or setup_fee <= 0) and quarterly_fee > 0)
+                now + timedelta(days=PERIOD_DAYS)
+                if ((waive or setup_fee <= 0) and yearly_fee > 0)
                 else None
             ),
             free_trial_ends_at=None,
@@ -320,7 +310,6 @@ class TenantUpdateSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True)
     logo_url = serializers.URLField(required=False, allow_blank=True)
     setup_fee_etb = serializers.IntegerField(required=False, min_value=0)
-    quarterly_fee_etb = serializers.IntegerField(required=False, min_value=0)
     yearly_fee_etb = serializers.IntegerField(required=False, min_value=0)
     fees_manually_set = serializers.BooleanField(required=False)
     modules = serializers.ListField(
@@ -340,7 +329,6 @@ class TenantUpdateSerializer(serializers.Serializer):
             "phone",
             "logo_url",
             "setup_fee_etb",
-            "quarterly_fee_etb",
             "yearly_fee_etb",
             "fees_manually_set",
             "modules",
@@ -357,7 +345,7 @@ class TenantUpdateSerializer(serializers.Serializer):
                 setattr(instance, field, value)
         if any(
             f in validated_data
-            for f in ("setup_fee_etb", "quarterly_fee_etb", "yearly_fee_etb")
+            for f in ("setup_fee_etb", "yearly_fee_etb")
         ):
             instance.fees_manually_set = True
         elif "modules" in validated_data and not instance.fees_manually_set:
@@ -607,7 +595,6 @@ class TenantDetailView(APIView):
                 key: request.data.get(key)
                 for key in (
                     "setup_fee_etb",
-                    "quarterly_fee_etb",
                     "billing_hold",
                     "is_illustration",
                     "free_trial_ends_at",
@@ -666,7 +653,6 @@ class PendingPaymentsView(APIView):
         ).order_by("submitted_at")
         if kind in {
             TenantPaymentSubmission.KIND_SETUP,
-            TenantPaymentSubmission.KIND_QUARTERLY,
             TenantPaymentSubmission.KIND_YEARLY,
         }:
             qs = qs.filter(payment_kind=kind)
@@ -692,25 +678,6 @@ class ApproveSetupPaymentView(APIView):
 
         data["server_token"] = auto_issue_server_token(tenant, getattr(request.user.user, "username", ""))
         return Response(data)
-
-
-class ApproveQuarterlyPaymentView(APIView):
-    def post(self, request):
-        tin = (request.data.get("pharmacy_tin") or "").strip()
-        tenant = TenantAccount.objects.filter(pharmacy_tin=tin).first()
-        if not tenant:
-            return Response({"detail": "Tenant not found."}, status=status.HTTP_404_NOT_FOUND)
-        try:
-            tenant = approve_quarterly_payment(tenant=tenant, approved_by=request.user.user)
-        except ValueError as exc:
-            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
-        write_audit(
-            action="approve_quarterly_payment",
-            pharmacy_tin=tin,
-            actor_username=getattr(request.user.user, "username", ""),
-            detail="Approved quarterly payment",
-        )
-        return Response(TenantSerializer(annotate_tenant_rows([tenant])[0]).data)
 
 
 class ApproveYearlyPaymentView(APIView):
@@ -805,10 +772,6 @@ class DashboardSummaryView(APIView):
             "pending_setup_payments": TenantPaymentSubmission.objects.filter(
                 status=TenantPaymentSubmission.STATUS_PENDING,
                 payment_kind=TenantPaymentSubmission.KIND_SETUP,
-            ).count(),
-            "pending_quarterly_payments": TenantPaymentSubmission.objects.filter(
-                status=TenantPaymentSubmission.STATUS_PENDING,
-                payment_kind=TenantPaymentSubmission.KIND_QUARTERLY,
             ).count(),
             "pending_yearly_payments": TenantPaymentSubmission.objects.filter(
                 status=TenantPaymentSubmission.STATUS_PENDING,

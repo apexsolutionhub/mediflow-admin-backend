@@ -127,13 +127,12 @@ def provision_branch_billing_account(*, org_tenant: TenantAccount, branch_tin: s
         logo_url=org_tenant.logo_url or "",
         account_status=TenantAccount.STATUS_ACTIVE,
         setup_fee_etb=org_tenant.setup_fee_etb,
-        quarterly_fee_etb=org_tenant.quarterly_fee_etb,
         yearly_fee_etb=getattr(org_tenant, "yearly_fee_etb", 0) or 0,
         # Org already onboarded — satellites skip setup pending.
         setup_fee_approved=True,
         subscription_payment_approved=bool(org_tenant.subscription_payment_approved),
         subscription_paid_until=org_tenant.subscription_paid_until,
-        paid_quarters_count=org_tenant.paid_quarters_count or 0,
+        paid_years_count=org_tenant.paid_years_count or 0,
         billing_started_at=org_tenant.billing_started_at,
         provisioned_by_apex=True,
         is_illustration=bool(org_tenant.is_illustration),
@@ -174,9 +173,9 @@ def heal_satellite_billing_account(*, account: TenantAccount, org_tenant: Tenant
         if not account.subscription_paid_until and org.subscription_paid_until:
             account.subscription_paid_until = org.subscription_paid_until
             changed.append("subscription_paid_until")
-        if not account.paid_quarters_count and org.paid_quarters_count:
-            account.paid_quarters_count = org.paid_quarters_count
-            changed.append("paid_quarters_count")
+        if not account.paid_years_count and org.paid_years_count:
+            account.paid_years_count = org.paid_years_count
+            changed.append("paid_years_count")
         if not account.billing_started_at and org.billing_started_at:
             account.billing_started_at = org.billing_started_at
             changed.append("billing_started_at")

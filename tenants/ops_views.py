@@ -39,7 +39,6 @@ class PricingRuleSerializer(serializers.ModelSerializer):
             "modules_key",
             "modules",
             "setup_fee_etb",
-            "quarterly_fee_etb",
             "yearly_fee_etb",
             "description",
             "is_active",
@@ -62,8 +61,7 @@ class PricingRulesView(APIView):
         defaults = {
             "modules": modules_for_store(modules),
             "setup_fee_etb": int(request.data.get("setup_fee_etb") or 15000),
-            "quarterly_fee_etb": int(request.data.get("quarterly_fee_etb") or 5000),
-            "yearly_fee_etb": int(request.data.get("yearly_fee_etb") or 18000),
+            "yearly_fee_etb": int(request.data.get("yearly_fee_etb") or 20000),
             "description": (request.data.get("description") or "").strip(),
             "is_active": bool(request.data.get("is_active", True)),
             "sort_order": int(request.data.get("sort_order") or 0),
@@ -98,7 +96,6 @@ class PricingRuleDetailView(APIView):
         for field in (
             "business_type",
             "setup_fee_etb",
-            "quarterly_fee_etb",
             "yearly_fee_etb",
             "description",
             "is_active",

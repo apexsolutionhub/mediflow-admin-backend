@@ -1,10 +1,10 @@
 """
-Seed two clinics for quarterly billing UI tests:
+Seed two clinics for yearly billing UI tests:
 
-  qwarn  — paid quarter ending soon (warning, full clinic access)
-  qgrace — paid quarter ended (grace, manager payment portal only)
+  qwarn  — paid year ending soon (warning, full clinic access)
+  qgrace — paid year ended (grace, manager payment portal only)
 
-Run: python manage.py seed_quarterly_test_tenants
+Run: python manage.py seed_yearly_test_tenants
 """
 
 from __future__ import annotations
@@ -29,25 +29,25 @@ DEFAULT_PASSWORD = "test1234"
 SEEDS = (
     {
         "tin": "3111111111",
-        "name": "Quarter Warn Test Clinic",
+        "name": "Year Warn Test Clinic",
         "username": "qwarn",
-        "billing_notes": "QA seed: quarterly renewal approaching (warning window).",
+        "billing_notes": "QA seed: yearly renewal approaching (warning window).",
         "paid_until_offset_days": 7,
     },
     {
         "tin": "3222222222",
-        "name": "Quarter Grace Test Clinic",
+        "name": "Year Grace Test Clinic",
         "username": "qgrace",
-        "billing_notes": "QA seed: quarterly period ended (grace — payment portal).",
+        "billing_notes": "QA seed: yearly period ended (grace — payment portal).",
         "paid_until_offset_days": -5,
     },
 )
 
 
 def _period_status(tenant: TenantAccount, *, now) -> str:
-    """Mirror mediflow tenants.billing._quarterly_period_status for QA output."""
-    quarterly_fee = int(tenant.quarterly_fee_etb or 0)
-    if quarterly_fee <= 0:
+    """Mirror mediflow tenants.billing._yearly_period_status for QA output."""
+    yearly_fee = int(tenant.yearly_fee_etb or 0)
+    if yearly_fee <= 0:
         return "active"
     paid_until = tenant.subscription_paid_until
     if not paid_until:
@@ -75,12 +75,12 @@ def _upsert_tenant(seed: dict, *, now) -> TenantAccount:
             "pharmacy_name": seed["name"],
             "account_status": TenantAccount.STATUS_ACTIVE,
             "setup_fee_etb": 15000,
-            "quarterly_fee_etb": 5000,
+            "yearly_fee_etb": 20000,
             "setup_fee_approved": True,
             "subscription_payment_approved": True,
             "subscription_paid_until": paid_until,
             "billing_started_at": billing_started_at,
-            "paid_quarters_count": 1,
+            "paid_years_count": 1,
             "provisioned_by_apex": True,
             "free_trial_ends_at": None,
             "billing_hold": False,
@@ -98,7 +98,7 @@ def _upsert_tenant(seed: dict, *, now) -> TenantAccount:
         tenant.subscription_payment_approved = True
         tenant.subscription_paid_until = paid_until
         tenant.billing_started_at = billing_started_at
-        tenant.paid_quarters_count = 1
+        tenant.paid_years_count = 1
         tenant.provisioned_by_apex = True
         tenant.free_trial_ends_at = None
         tenant.billing_hold = False
@@ -142,12 +142,12 @@ def _upsert_manager(seed: dict, tenant: TenantAccount) -> User:
 
 
 class Command(BaseCommand):
-    help = "Seed quarterly warning + grace test clinics (qwarn, qgrace)."
+    help = "Seed yearly warning + grace test clinics (qwarn, qgrace)."
 
     @transaction.atomic
     def handle(self, *args, **options):
         now = timezone.now()
-        self.stdout.write(self.style.MIGRATE_HEADING("Seeding quarterly billing test tenants…"))
+        self.stdout.write(self.style.MIGRATE_HEADING("Seeding yearly billing test tenants…"))
 
         for seed in SEEDS:
             tenant = _upsert_tenant(seed, now=now)
@@ -165,5 +165,5 @@ class Command(BaseCommand):
 
         self.stdout.write("")
         self.stdout.write("Expected MediFlow behaviour:")
-        self.stdout.write("  qwarn  — subscription alert bell, full clinic access, /billing shows quarterly due soon")
+        self.stdout.write("  qwarn  — subscription alert bell, full clinic access, /billing shows yearerly due soon")
         self.stdout.write("  qgrace — staff login blocked; manager lands on /billing (payment portal)")

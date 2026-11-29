@@ -25,7 +25,6 @@ from .sales_agents import ApexSalesAgentDetailView, ApexSalesAgentListView
 from .sync_nodes import IssueSyncNodeView, RevokeSyncNodeView, TenantSyncView
 from .branch_views import TenantBranchDetailView, TenantBranchesView
 from .views import (
-    ApproveQuarterlyPaymentView,
     ApproveSetupPaymentView,
     ApproveYearlyPaymentView,
     DashboardSummaryView,
@@ -57,11 +56,6 @@ urlpatterns = [
     path("feedback/<str:tin>/close/", CloseThreadView.as_view(), name="feedback-close"),
     path("payments/pending/", PendingPaymentsView.as_view(), name="payments-pending"),
     path("payments/approve-setup/", ApproveSetupPaymentView.as_view(), name="payments-approve-setup"),
-    path(
-        "payments/approve-quarterly/",
-        ApproveQuarterlyPaymentView.as_view(),
-        name="payments-approve-quarterly",
-    ),
     path(
         "payments/approve-yearly/",
         ApproveYearlyPaymentView.as_view(),

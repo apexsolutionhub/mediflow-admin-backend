@@ -42,8 +42,7 @@ def fallback_pricing(modules=None, *, business_type: str = "Pharmacy") -> dict:
     if bt == "Clinic":
         return {
             "setup_fee_etb": 15000,
-            "quarterly_fee_etb": 5000,
-            "yearly_fee_etb": 18000,
+            "yearly_fee_etb": 20000,
             "description": "",
         }
 
@@ -54,12 +53,12 @@ def fallback_pricing(modules=None, *, business_type: str = "Pharmacy") -> dict:
     count = sum([has_inv, has_sales, has_reports])
 
     if count >= 3:
-        return {"setup_fee_etb": 25000, "quarterly_fee_etb": 8000, "yearly_fee_etb": 28000}
+        return {"setup_fee_etb": 25000, "yearly_fee_etb": 28000}
     if count == 2:
-        return {"setup_fee_etb": 20000, "quarterly_fee_etb": 6500, "yearly_fee_etb": 22000}
+        return {"setup_fee_etb": 20000, "yearly_fee_etb": 22000}
     if count == 1:
-        return {"setup_fee_etb": 15000, "quarterly_fee_etb": 5000, "yearly_fee_etb": 18000}
-    return {"setup_fee_etb": 15000, "quarterly_fee_etb": 5000, "yearly_fee_etb": 18000}
+        return {"setup_fee_etb": 15000, "yearly_fee_etb": 18000}
+    return {"setup_fee_etb": 15000, "yearly_fee_etb": 18000}
 
 
 def resolve_pricing(business_type: str, modules) -> dict:
@@ -77,7 +76,6 @@ def resolve_pricing(business_type: str, modules) -> dict:
     if row:
         return {
             "setup_fee_etb": row.setup_fee_etb,
-            "quarterly_fee_etb": row.quarterly_fee_etb,
             "yearly_fee_etb": row.yearly_fee_etb,
             "pricing_rule_id": row.id,
             "source": "catalog",
